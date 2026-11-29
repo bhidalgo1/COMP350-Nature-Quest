@@ -106,7 +106,15 @@ fun NavigateToScreen(
                 onUploadClick = onUploadClick,
                 onLikedPostsClick = { toScreen.navigate("liked posts") },
                 onProfileClick = { toScreen.navigate("profile") },
-                onFiltersClick = { toScreen.navigate("filters") }
+                onFiltersClick = { toScreen.navigate("filters") },
+                onSearchClick = { toScreen.navigate("search") }
+            )
+        }
+
+        composable("search") {
+            SearchScreen(
+                onBack = { toScreen.popBackStack() },
+                onMapClick = onMapClick
             )
         }
 

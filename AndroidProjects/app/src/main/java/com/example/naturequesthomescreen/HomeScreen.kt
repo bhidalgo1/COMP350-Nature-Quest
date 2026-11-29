@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +37,7 @@ fun HomeScreen(
     onLikedPostsClick: () -> Unit,
     onProfileClick: () -> Unit,
     onFiltersClick: () -> Unit,
+    onSearchClick: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -180,6 +185,14 @@ fun HomeScreen(
                             text = "Explore. Capture. Share.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = headingColor
+                        )
+                    }
+
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = headingColor
                         )
                     }
 
