@@ -4,7 +4,6 @@ package com.example.naturequesthomescreen
 import com.example.naturequesthomescreen.ui.components.AppBackButton
 
 import android.content.ContentValues
-import android.content.Context
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.camera.core.ImageCapture
@@ -22,9 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.zIndex
 
 import android.Manifest
