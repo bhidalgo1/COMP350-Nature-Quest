@@ -1,6 +1,8 @@
 
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import android.content.ContentValues
 import android.content.Context
 import android.provider.MediaStore
@@ -9,6 +11,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -30,7 +33,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.*
 
 @Composable
@@ -73,14 +75,6 @@ fun CameraScreen(
                 imageCapture = imageCapture,
                 modifier = Modifier.fillMaxSize()
             )
-            Button(
-                onClick = {
-                    onBack()
-                          },
-                modifier = Modifier.align(Alignment.TopStart).zIndex(1f).padding(24.dp)
-            ) {
-                Text("<- Back")
-            }
             Button(
                 onClick = {
                     val contentValues = ContentValues().apply {
@@ -151,6 +145,10 @@ fun CameraScreen(
             }
         }
 
+        AppBackButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).zIndex(1f)
+        )
 //==========================================================
 
 

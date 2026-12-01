@@ -1,6 +1,16 @@
 package com.example.naturequesthomescreen
 
+import com.example.natureobservation.feature.posts.PostIdentificationInfo
+
 import android.content.Intent
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+import com.example.naturequesthomescreen.nature.AnimalTaxon
+import com.example.naturequesthomescreen.nature.AnimalDetailsDialog
+import com.example.naturequesthomescreen.nature.AnimalResultCard
+import com.example.naturequesthomescreen.nature.AnimalSearchStatus
+import com.example.naturequesthomescreen.nature.rememberAnimalSearch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +71,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Locale
 
-enum class SearchTab { ALL, POSTS, USERS }
+enum class SearchTab { ALL, ANIMALS, POSTS, USERS }
 
 data class UserSearchResult(
     val userId: String,
@@ -80,6 +90,10 @@ fun SearchScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(SearchTab.ALL) }
+    var animalRetry by remember { mutableStateOf(0) }
+    var selectedAnimal by remember { mutableStateOf<AnimalTaxon?>(null) }
+    val animalState = rememberAnimalSearch(searchQuery, selectedTab == SearchTab.ALL || selectedTab == SearchTab.ANIMALS, animalRetry)
+    selectedAnimal?.let { AnimalDetailsDialog(it, onDismiss = { selectedAnimal = null }) }
 
     var allPosts by remember { mutableStateOf<List<ObservationPost>>(emptyList()) }
     var allUsers by remember { mutableStateOf<List<UserSearchResult>>(emptyList()) }
@@ -103,8 +117,8 @@ fun SearchScreen(
     }
 
     // Fetch public profile users
-    LaunchedEffect(Unit) {
-        db.collection("publicProfiles").addSnapshotListener { snapshot, _ ->
+    DisposableEffect(db) {
+        val listener = db.collection("publicProfiles").addSnapshotListener { snapshot, _ ->
             if (snapshot != null) {
                 allUsers = snapshot.documents.mapNotNull { doc ->
                     val name = doc.getString("username")
@@ -119,6 +133,7 @@ fun SearchScreen(
             }
             isLoadingUsers = false
         }
+        onDispose { listener.remove() }
     }
 
     // Filter results based on search query
@@ -130,6 +145,8 @@ fun SearchScreen(
             post.title.lowercase(Locale.getDefault()).contains(queryTrimmed) ||
                     post.description.lowercase(Locale.getDefault()).contains(queryTrimmed) ||
                     post.organism.lowercase(Locale.getDefault()).contains(queryTrimmed) ||
+                    post.animalCommonName.lowercase(Locale.getDefault()).contains(queryTrimmed) ||
+                    post.animalScientificName.lowercase(Locale.getDefault()).contains(queryTrimmed) ||
                     post.authorId.lowercase(Locale.getDefault()).contains(queryTrimmed)
         }
     }
@@ -163,12 +180,7 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
+                AppBackButton(onClick = onBack)
 
                 Spacer(modifier = Modifier.width(4.dp))
 
@@ -178,7 +190,7 @@ fun SearchScreen(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester),
-                    placeholder = { Text("Search posts, users, topics...") },
+                    placeholder = { Text("Search animals, posts, users…") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -208,13 +220,18 @@ fun SearchScreen(
 
             // Search Category Filter Chips
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
                     selected = selectedTab == SearchTab.ALL,
                     onClick = { selectedTab = SearchTab.ALL },
-                    label = { Text("All (${filteredPosts.size + filteredUsers.size})") }
+                    label = { Text("All (${filteredPosts.size + filteredUsers.size + animalState.animals.size})") }
+                )
+                FilterChip(
+                    selected = selectedTab == SearchTab.ANIMALS,
+                    onClick = { selectedTab = SearchTab.ANIMALS },
+                    label = { Text("Animals") }
                 )
                 FilterChip(
                     selected = selectedTab == SearchTab.POSTS,
@@ -247,32 +264,37 @@ fun SearchScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "Search for observation posts or nature explorers",
+                            text = "Search animals by common or scientific name, observation posts, or nature explorers",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
-            } else if (filteredPosts.isEmpty() && filteredUsers.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No results found for \"$searchQuery\"",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (selectedTab == SearchTab.ALL || selectedTab == SearchTab.ANIMALS) {
+                        item {
+                            Text("Animals · iNaturalist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            AnimalSearchStatus(animalState, searchQuery, onRetry = { animalRetry++ })
+                        }
+                        items(animalState.animals, key = { "animal-${it.id}" }) { animal ->
+                            AnimalResultCard(animal) { selectedAnimal = animal }
+                        }
+                        if (animalState.animals.size == 20) {
+                            item { Text("Showing the first 20 matches. Refine your search for a specific animal.") }
+                        }
+                    }
+                    if ((selectedTab == SearchTab.ALL || selectedTab == SearchTab.POSTS) && filteredPosts.isEmpty()) {
+                        item { Text(if (isLoadingPosts) "Loading posts…" else "No matching posts.") }
+                    }
+                    if ((selectedTab == SearchTab.ALL || selectedTab == SearchTab.USERS) && filteredUsers.isEmpty()) {
+                        item { Text(if (isLoadingUsers) "Loading users…" else "No matching users.") }
+                    }
+
                     // Show Users section
                     if ((selectedTab == SearchTab.ALL || selectedTab == SearchTab.USERS) && filteredUsers.isNotEmpty()) {
                         item {
@@ -285,7 +307,7 @@ fun SearchScreen(
                             )
                         }
 
-                        items(filteredUsers, key = { it.userId }) { user ->
+                        items(filteredUsers, key = { "user-${it.userId}" }) { user ->
                             UserResultCard(
                                 user = user,
                                 onClick = {
@@ -307,7 +329,7 @@ fun SearchScreen(
                             )
                         }
 
-                        items(filteredPosts, key = { it.id }) { post ->
+                        items(filteredPosts, key = { "post-${it.id}" }) { post ->
                             PostResultCard(
                                 post = post,
                                 onClick = {
@@ -444,6 +466,8 @@ fun PostResultCard(
                     }
                 }
             }
+
+            PostIdentificationInfo(post)
 
             if (post.description.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))

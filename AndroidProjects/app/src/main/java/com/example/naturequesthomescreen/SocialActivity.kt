@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -109,9 +111,7 @@ internal fun ProfileLayout(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledIconButton(onClick = onBack, enabled = backEnabled) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
-                }
+                AppBackButton(onClick = onBack, enabled = backEnabled, contentDescription = backLabel)
                 Spacer(Modifier.weight(1f))
                 actions()
             }

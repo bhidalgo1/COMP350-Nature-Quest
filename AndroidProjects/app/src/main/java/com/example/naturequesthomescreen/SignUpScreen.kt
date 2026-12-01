@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +75,7 @@ fun RegisterScreen(
         )
         {
             if (onBack != null) {
-                TextButton(onClick = onBack, enabled = !state.isLoading) { Text("Back") }
+                AppBackButton(onClick = onBack, enabled = !state.isLoading, modifier = Modifier.align(Alignment.Start))
             }
 
             Spacer(modifier = Modifier.height(56.dp))
