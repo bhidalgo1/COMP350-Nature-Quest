@@ -5,23 +5,38 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.natureobservation.feature.posts.PhotoFeedScreen
-import com.example.naturequesthomescreen.ui.theme.LocalAppearanceSettings
+import com.example.naturequesthomescreen.ui.theme.hasCustomAppearanceBackground
+import com.example.notification.NotificationRepository
 
 @Composable
 fun HomeScreen(
@@ -31,7 +46,22 @@ fun HomeScreen(
     onLikedPostsClick: () -> Unit,
     onProfileClick: () -> Unit,
     onFiltersClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onNotificationsClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val currentUserId = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
+    val notificationRepository = remember(context) { NotificationRepository() }
+    var unreadCount by remember { mutableStateOf(0)}
+
+    DisposableEffect(currentUserId) {
+        if (currentUserId == null) return@DisposableEffect onDispose { }
+        val listener = notificationRepository.listenForNotifications(currentUserId) { list ->
+            unreadCount = list.count { !it.wasSeen }
+        }
+        onDispose { listener.remove() }
+    }
+
     // These font changes apply to the home screen and its feed.
     val homeTypography = MaterialTheme.typography.copy(
         headlineLarge = MaterialTheme.typography.headlineLarge.copy(
@@ -58,7 +88,7 @@ fun HomeScreen(
         val colors = MaterialTheme.colorScheme
 
         val hasCustomBackground =
-            LocalAppearanceSettings.current.backgroundArgb != null
+            hasCustomAppearanceBackground()
 
         // Use readable heading text on a custom background.
         val headingColor = if (hasCustomBackground) {
@@ -82,12 +112,12 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
                             onClick = onCameraClick,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
                         ) {
                             Text(
                                 text = "Camera",
@@ -97,7 +127,8 @@ fun HomeScreen(
 
                         TextButton(
                             onClick = onMapClick,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
                         ) {
                             Text(
                                 text = "Map",
@@ -107,12 +138,21 @@ fun HomeScreen(
 
                         TextButton(
                             onClick = onUploadClick,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
                         ) {
                             Text(
                                 text = "New Post",
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+
+                        TextButton(
+                            onClick = { SocialActivity.open(context, "Messages") },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("Messages", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -169,10 +209,35 @@ fun HomeScreen(
                         )
                     }
 
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = headingColor
+                        )
+                    }
+
+                    IconButton(onClick = onNotificationsClick) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge { Text(if (unreadCount > 99) "99+" else unreadCount.toString())}
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = headingColor
+                            )
+                        }
+                    }
+
                     HomeMenu(
                         onLikedPostsClick = onLikedPostsClick,
                         onProfileClick = onProfileClick,
-                        onFiltersClick = onFiltersClick
+                        onFiltersClick = onFiltersClick,
+                        onNotificationsClick = onNotificationsClick
                     )
                 }
 
