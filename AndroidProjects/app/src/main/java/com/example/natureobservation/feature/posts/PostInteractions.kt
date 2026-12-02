@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.notification.NotificationRepository
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -41,6 +42,7 @@ fun PostInteractions(observation: ObservationPost, onDeleted: () -> Unit = {}) {
     val db = remember { FirebaseFirestore.getInstance() }
     val post = remember(db, postId) { db.collection("observations").document(postId) }
     val scope = rememberCoroutineScope()
+    val notificationRepository = remember(context) { NotificationRepository() }
     var uid by remember(postId) { mutableStateOf<String?>(null) }
     var liked by remember(postId) { mutableStateOf(false) }
     var likeCount by remember(postId) { mutableStateOf(0) }
@@ -149,6 +151,7 @@ fun PostInteractions(observation: ObservationPost, onDeleted: () -> Unit = {}) {
                     scope.launch {
                         try {
                             val like = post.collection("likes").document(userId)
+                            var isNewLike = false
                             db.runTransaction { transaction ->
                                 if (transaction.get(like).exists()) {
                                     transaction.delete(like)
@@ -157,9 +160,19 @@ fun PostInteractions(observation: ObservationPost, onDeleted: () -> Unit = {}) {
                                         post.collection("dislikes").document(userId)
                                     )
                                     transaction.set(like, mapOf("createdAt" to FieldValue.serverTimestamp()))
+                                    isNewLike = true
                                 }
                                 Unit
                             }.await()
+
+                            if (isNewLike) {
+                                notificationRepository.sendNotification(
+                                    receiverId = observation.authorId,
+                                    type = "like",
+                                    postId = observation.id,
+                                    postTitle = observation.title
+                                )
+                            }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
@@ -305,6 +318,14 @@ fun PostInteractions(observation: ObservationPost, onDeleted: () -> Unit = {}) {
                                 "createdAt" to FieldValue.serverTimestamp()
                             )).await()
                             draft = ""
+
+                            NotificationRepository().sendNotification(
+                                receiverId = observation.authorId,
+                                type = "comment",
+                                postId = observation.id,
+                                postTitle = observation.title,
+                                text = text
+                            )
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {

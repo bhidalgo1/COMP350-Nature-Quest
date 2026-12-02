@@ -1,7 +1,10 @@
 package com.example.naturequesthomescreen
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
@@ -16,6 +19,7 @@ import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.example.natureobservation.feature.posts.ObservationRepository
 import com.example.naturequesthomescreen.ui.theme.appearancePreferences
 import com.example.naturequesthomescreen.ui.theme.savedDarkMode
@@ -27,6 +31,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.TileOverlay
 import com.google.android.gms.maps.model.TileOverlayOptions
 import com.google.maps.android.heatmaps.Gradient
@@ -127,6 +132,10 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
         applyAppearanceMode()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_maps)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isMapDark()
+            isAppearanceLightNavigationBars = !isMapDark()
+        }
 
         placeTitle = findViewById(R.id.placeTitle)
         placeDetail = findViewById(R.id.placeDetail)
@@ -289,44 +298,13 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             updateMarkerVisibilityForZoom()
         }
 
-        if (initialTargetLocation != null) {
-            val target = initialTargetLocation!!
-            val targetTitle = intent.getStringExtra("pin_title")?.ifBlank { null }
-            val targetDescription = intent.getStringExtra("pin_description")?.ifBlank { null }
-
-            val title = targetTitle ?: "User Pin"
-            val snippet = targetDescription ?: String.format(
-                Locale.US,
-                "%.5f, %.5f",
-                target.latitude,
-                target.longitude
-            )
-
-            val marker = googleMap.addMarker(
-                MarkerOptions()
-                    .position(target)
-                    .title(title)
-                    .snippet(snippet)
-                    .draggable(true)
-            )
-            if (marker != null) {
-                userMarkers.add(marker)
-                marker.showInfoWindow()
-                showPin(marker)
-            }
-        }
-
-        googleMap.setOnMarkerDragListener(
-            object : GoogleMap.OnMarkerDragListener {
-                override fun onMarkerDragStart(marker: Marker) {}
-
-                override fun onMarkerDrag(marker: Marker) {
-                    showPin(marker)
-                }
-
-                override fun onMarkerDragEnd(marker: Marker) {
-                    showPin(marker)
-                }
+        lifecycleScope.launch {
+            try {
+                repository.ensureSignedIn()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                Toast.makeText(this@MapActivity, "Could not load map posts.", Toast.LENGTH_SHORT).show()
+                return@launch
             }
         )
 
@@ -370,8 +348,28 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
                                 if (targetId == post.id || (initialTargetLocation != null &&
                                             initialTargetLocation!!.latitude == lat &&
                                             initialTargetLocation!!.longitude == lng)) {
-                                    marker.showInfoWindow()
-                                    showPin(marker)
+                                    existingMarker.showInfoWindow()
+                                    showPin(existingMarker)
+                                }
+                            } else {
+                                val marker = googleMap.addMarker(
+                                    MarkerOptions()
+                                        .position(pos)
+                                        .title(post.title)
+                                        .snippet(post.description.ifBlank {
+                                            String.format(Locale.US, "%.5f, %.5f", lat, lng)
+                                        })
+                                        .draggable(true)
+                                )
+                                if (marker != null) {
+                                    marker.tag = post.id
+                                    userMarkers.add(marker)
+                                    if (targetId == post.id || (initialTargetLocation != null &&
+                                                initialTargetLocation!!.latitude == lat &&
+                                                initialTargetLocation!!.longitude == lng)) {
+                                        marker.showInfoWindow()
+                                        showPin(marker)
+                                    }
                                 }
                             }
                         }

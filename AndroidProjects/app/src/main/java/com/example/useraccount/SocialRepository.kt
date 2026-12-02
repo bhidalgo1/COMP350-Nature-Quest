@@ -1,5 +1,6 @@
 package com.example.useraccount
 
+import com.example.notification.NotificationRepository
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
@@ -13,7 +14,13 @@ class SocialRepository(val me: String) {
 
     suspend fun follow(peer: String, enable: Boolean) {
         val ref = edge(me, "following", peer)
-        if (enable) ref.set(mapOf("target" to peer, "source" to me)).await()
+        if (enable) {
+            ref.set(mapOf("target" to peer, "source" to me)).await()
+            NotificationRepository().sendNotification(
+                receiverId = peer,
+                type = "follow"
+            )
+        }
         else ref.delete().await()
     }
 
@@ -32,7 +39,18 @@ class SocialRepository(val me: String) {
 
     val messages = db.collection("directMessages")
     suspend fun send(peer: String, text: String) {
-        messages.add(mapOf("sender" to me, "recipient" to peer, "text" to text.trim(),
-            "createdAt" to FieldValue.serverTimestamp())).await()
+        messages.add(mapOf(
+            "sender" to me,
+            "recipient" to peer,
+            "text" to text.trim(),
+            "createdAt" to FieldValue.serverTimestamp())
+        ).await()
+
+        val cleanText = text.trim()
+        NotificationRepository().sendNotification(
+            receiverId = peer,
+            type = "message",
+            text = cleanText
+        )
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import com.example.naturequesthomescreen.ui.theme.NatureQuestHomeScreenTheme
 import com.example.useraccount.SocialRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.*
+import com.google.rpc.context.AttributeContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -45,9 +47,12 @@ import java.util.Date
 
 class SocialActivity : ComponentActivity() {
     companion object {
-        fun open(context: Context, page: String, peer: String = "") {
+        fun open(context: Context, page: String, peer: String = "", postId: String = "") {
             context.startActivity(Intent(context, SocialActivity::class.java)
-                .putExtra("page", page).putExtra("peer", peer))
+                .putExtra("page", page)
+                .putExtra("peer", peer)
+                .putExtra("postId", postId)
+            )
         }
     }
 
@@ -57,21 +62,37 @@ class SocialActivity : ComponentActivity() {
         val repo = SocialRepository(me)
         val page = intent.getStringExtra("page").orEmpty()
         val peer = intent.getStringExtra("peer").orEmpty()
+        val postId = intent.getStringExtra("postId").orEmpty()
         setContent {
             NatureQuestHomeScreenTheme {
                 ProfileLayout(
                     onBack = { finish() },
-                    scrollContent = page != "Messages" && page != "chat" && page != "profile"
+                    scrollContent = page != "Messages" && page != "chat" && page != "profile" && page != "post"
                 ) {
                     when (page) {
                         "profile" -> PeerPage(repo, peer)
                         "chat" -> ChatScreen(repo, peer)
+                        "post" -> PostPage(repo, peer, postId)
                         "Messages" -> MessageInbox(repo)
                         else -> PeopleList(repo, page)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PostPage(
+    repo: SocialRepository,
+    peer: String,
+    postId: String
+) {
+    val author = peer.ifBlank { null }
+    if (author != null) {
+        PeerPage(repo, author, postId)
+    } else {
+        PhotoFeedScreen(focusPostId = postId.ifBlank { null })
     }
 }
 
@@ -110,7 +131,9 @@ internal fun ProfileLayout(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppBackButton(onClick = onBack, enabled = backEnabled, contentDescription = backLabel)
+                FilledIconButton(onClick = onBack, enabled = backEnabled) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
+                }
                 Spacer(Modifier.weight(1f))
                 actions()
             }
@@ -225,7 +248,7 @@ private fun documents(query: Query): Result<List<DocumentSnapshot>> {
     DisposableEffect(query) {
         val listener = query.addSnapshotListener(MetadataChanges.INCLUDE) { snap, e ->
             if (e != null) result = Result(error = e.localizedMessage ?: "Couldn't load this list.")
-            else if (snap != null && !snap.metadata.isFromCache) result = Result(snap.documents)
+            else if (snap != null) result = Result(snap.documents)
         }
         onDispose { listener.remove() }
     }
@@ -233,12 +256,13 @@ private fun documents(query: Query): Result<List<DocumentSnapshot>> {
 }
 
 @Composable
-private fun exists(ref: DocumentReference): Result<Boolean> {
+private fun exists(ref: DocumentReference?): Result<Boolean> {
+    if (ref == null) return Result(value = false)
     var result by remember(ref) { mutableStateOf(Result<Boolean>()) }
     DisposableEffect(ref) {
         val listener = ref.addSnapshotListener(MetadataChanges.INCLUDE) { snap, e ->
             if (e != null) result = Result(error = e.localizedMessage ?: "Couldn't load this profile.")
-            else if (snap != null && !snap.metadata.isFromCache) result = Result(snap.exists())
+            else if (snap != null) result = Result(snap.exists())
         }
         onDispose { listener.remove() }
     }
@@ -332,7 +356,11 @@ private fun PersonButton(id: String, page: String) {
 }
 
 @Composable
-private fun PeerPage(repo: SocialRepository, peer: String) {
+private fun PeerPage(repo: SocialRepository, peer: String, postId: String = "") {
+    if (peer.isBlank()) {
+        ProfileCard { Text("Couldn’t load this profile.") }
+        return
+    }
     val context = LocalContext.current
     val profile by rememberAuthorProfile(peer)
     if (peer == repo.me) {
@@ -345,9 +373,9 @@ private fun PeerPage(repo: SocialRepository, peer: String) {
         )
         return
     }
-    val mine = exists(repo.edge(repo.me, "blocks", peer))
-    val theirs = exists(repo.edge(peer, "blocks", repo.me))
-    val following = exists(repo.edge(repo.me, "following", peer))
+    val mine = exists(if (peer.isNotBlank()) repo.edge(repo.me, "blocks", peer) else null)
+    val theirs = exists(if (peer.isNotBlank()) repo.edge(peer, "blocks", repo.me) else null)
+    val following = exists(if (peer.isNotBlank()) repo.edge(repo.me, "following", peer) else null)
     val ready = mine.value == false && theirs.value == false
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -363,6 +391,7 @@ private fun PeerPage(repo: SocialRepository, peer: String) {
         }
     }
     PhotoFeedScreen(
+        focusPostId = postId.ifBlank { null },
         authorId = peer,
         showPosts = ready,
         profileHeader = {
@@ -406,8 +435,15 @@ private fun messageHistory(repo: SocialRepository, peer: String? = null): Result
     if (failure != null) return Result(error = failure)
     if (outgoing == null || incoming == null) return Result()
     val history = remember(outgoing, incoming) {
-        (outgoing + incoming)
-            .sortedWith(compareByDescending<DocumentSnapshot> { it.getTimestamp("createdAt") }.thenBy { it.id })
+        (outgoing + incoming).sortedWith(
+            compareByDescending<DocumentSnapshot> { doc ->
+                try {
+                    doc.getTimestamp("createdAt")?.seconds
+                } catch (_: Exception) {
+                    doc.getLong("createdAt")?.let { it / 1000 }
+                } ?: 0L
+            }.thenBy { it.id }
+        )
     }
     return Result(history)
 }
@@ -457,7 +493,14 @@ private fun ColumnScope.MessageInbox(repo: SocialRepository) {
 private fun ConversationRow(peer: String, latest: DocumentSnapshot, me: String) {
     val context = LocalContext.current
     val profile by rememberAuthorProfile(peer)
-    val time = remember(latest) { messageTime(latest.getTimestamp("createdAt")?.toDate()) }
+    val time = remember(latest) {
+        val date = try {
+            latest.getTimestamp("createdAt")?.toDate()
+        } catch (_: Exception) {
+            latest.getLong("createdAt")?.let { Date(it) }
+        }
+        messageTime(date)
+    }
     val prefix = if (latest.getString("sender") == me) "You: " else ""
     Surface(
         onClick = { SocialActivity.open(context, "chat", peer) },

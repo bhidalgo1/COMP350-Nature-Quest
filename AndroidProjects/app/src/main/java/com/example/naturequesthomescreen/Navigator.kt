@@ -107,7 +107,8 @@ fun NavigateToScreen(
                 onLikedPostsClick = { toScreen.navigate("liked posts") },
                 onProfileClick = { toScreen.navigate("profile") },
                 onFiltersClick = { toScreen.navigate("filters") },
-                onSearchClick = { toScreen.navigate("search") }
+                onSearchClick = { toScreen.navigate("search") },
+                onNotificationsClick = { toScreen.navigate("notifications") }
             )
         }
 
@@ -185,6 +186,21 @@ fun NavigateToScreen(
 
         composable("liked posts") {
             LikedPostsScreen(onBack = { toScreen.popBackStack() })
+        }
+
+        composable("notifications") {
+            NotificationsScreen(
+                onBack = { toScreen.popBackStack() },
+                onNavigateToDm = { peer ->
+                    SocialActivity.open(context, "chat", peer)
+                },
+                onNavigateToProfile = { peer ->
+                    SocialActivity.open(context, "profile", peer)
+                },
+                onNavigateToPost = { postId, authorId ->
+                    SocialActivity.open(context, "post", authorId, postId)
+                }
+            )
         }
     }
 }

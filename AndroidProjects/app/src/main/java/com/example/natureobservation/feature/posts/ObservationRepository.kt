@@ -7,6 +7,7 @@ import com.example.naturequesthomescreen.nature.AnimalTaxon
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.webkit.MimeTypeMap
+import com.example.notification.NotificationRepository
 import kotlinx.coroutines.NonCancellable
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -229,6 +230,12 @@ class ObservationRepository(context: Context) {
                     .set(record)
                     .await()
 
+                NotificationRepository().notifyFollowers(
+                    authorId = uid,
+                    postId = postId,
+                    postTitle = cleanTitle
+                )
+
                 return postId
             }
 
@@ -300,7 +307,7 @@ class ObservationRepository(context: Context) {
                     } else if (snapshot != null && !snapshot.metadata.isFromCache) {
                         onUpdate(snapshot.documents.mapNotNull { it.toObservation(requestedAuthor) }
                             .filter { selected.isEmpty() || it.organism in selected }
-                            .sortedByDescending { it.createdAt })
+                            .sortedByDescending { it.createdAt?.seconds ?: 0L })
                     }
                 }
         }
@@ -316,7 +323,7 @@ class ObservationRepository(context: Context) {
         fun emit() {
             val ordered = rows.values.flatten()
                 .filter { selected.isEmpty() || it.organism in selected }
-                .sortedByDescending { it.createdAt }
+                .sortedByDescending { it.createdAt?.seconds ?: 0L }
             onUpdate(if (selected.isEmpty() && !allPosts) ordered.take(40) else ordered)
         }
 

@@ -14,7 +14,8 @@ import androidx.compose.runtime.*
 fun HomeMenu(
     onLikedPostsClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onFiltersClick: () -> Unit
+    onFiltersClick: () -> Unit,
+    onNotificationsClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -22,9 +23,8 @@ fun HomeMenu(
         IconButton(onClick = { expanded = !expanded }) {
             Icon(
                 imageVector = Icons.Default.Menu,
-                contentDescription = "Open menu",
-
-                )
+                contentDescription = "Open menu"
+            )
         }
 
         DropdownMenu(
@@ -50,6 +50,13 @@ fun HomeMenu(
                 onClick = {
                     expanded = false
                     onLikedPostsClick()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Notifications") },
+                onClick = {
+                    expanded = false
+                    onNotificationsClick()
                 }
             )
         }
