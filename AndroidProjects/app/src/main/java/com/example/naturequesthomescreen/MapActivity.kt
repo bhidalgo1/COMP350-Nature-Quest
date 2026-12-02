@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -26,6 +28,7 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -33,6 +36,7 @@ import com.google.android.gms.maps.model.TileOverlay
 import com.google.android.gms.maps.model.TileOverlayOptions
 import com.google.maps.android.heatmaps.Gradient
 import com.google.maps.android.heatmaps.HeatmapTileProvider
+import com.google.maps.android.heatmaps.WeightedLatLng
 import java.util.Locale
 
 class MapActivity : AppCompatActivity(), OnMapReadyCallback {
@@ -69,6 +73,7 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
     private val userMarkers = mutableListOf<Marker>()
     private val repository by lazy { ObservationRepository(this) }
 
+    private var selectedPostId: String? = null
     private var isHeatmapEnabled = false
     private var heatmapOverlay: TileOverlay? = null
 
@@ -85,18 +90,43 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    private fun applyAppearanceMode() {
-        val mode = when (appearancePreferences(this).savedDarkMode()) {
-            true -> AppCompatDelegate.MODE_NIGHT_YES
-            false -> AppCompatDelegate.MODE_NIGHT_NO
-            null -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        }
-        if (delegate.localNightMode != mode) delegate.localNightMode = mode
+    private fun isMapDark(): Boolean {
+        val prefsDark = appearancePreferences(this).savedDarkMode()
+        return prefsDark ?: ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
     }
 
-    private fun isMapDark(): Boolean =
-        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+    private fun applyAppearanceMode() {
+        val isDark = isMapDark()
+        val mode = if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        if (delegate.localNightMode != mode) {
+            delegate.localNightMode = mode
+        }
+    }
+
+    private fun updateThemeColors() {
+        val isDark = isMapDark()
+        val rootLayout = findViewById<View>(android.R.id.content)
+        rootLayout?.setBackgroundColor(
+            if (isDark) Color.parseColor("#1C1B1F") else Color.parseColor("#F5EFFF")
+        )
+
+        if (::placeTitle.isInitialized && ::placeDetail.isInitialized) {
+            placeTitle.setTextColor(if (isDark) Color.parseColor("#FFFFFF") else Color.parseColor("#33195C"))
+            placeDetail.setTextColor(if (isDark) Color.parseColor("#E9D8FD") else Color.parseColor("#5B3E8C"))
+        }
+
+        val detailsCard = findViewById<LinearLayout>(R.id.detailsContainer)
+        if (isDark) {
+            val drawable = GradientDrawable().apply {
+                setColor(Color.parseColor("#2C243B"))
+                cornerRadius = 16 * resources.displayMetrics.density
+                setStroke((1 * resources.displayMetrics.density).toInt(), Color.parseColor("#5B3E8C"))
+            }
+            detailsCard?.background = drawable
+        } else {
+            detailsCard?.setBackgroundResource(R.drawable.details_card_bg)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyAppearanceMode()
@@ -105,6 +135,22 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !isMapDark()
             isAppearanceLightNavigationBars = !isMapDark()
+        }
+
+        placeTitle = findViewById(R.id.placeTitle)
+        placeDetail = findViewById(R.id.placeDetail)
+
+        updateThemeColors()
+
+        val detailsCard = findViewById<LinearLayout>(R.id.detailsContainer)
+        detailsCard?.setOnClickListener {
+            val postId = selectedPostId
+            if (postId != null) {
+                val postIntent = Intent(this@MapActivity, PhotoUploadActivity::class.java).apply {
+                    putExtra(PhotoUploadActivity.EXTRA_FEED_POST_ID, postId)
+                }
+                startActivity(postIntent)
+            }
         }
 
         pickingLocation = intent.getBooleanExtra(EXTRA_PICK_LOCATION, false)
@@ -156,6 +202,18 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             toggleHeatmap()
         }
 
+        findViewById<Button>(R.id.zoomInButton)?.setOnClickListener {
+            if (::googleMap.isInitialized) {
+                googleMap.animateCamera(CameraUpdateFactory.zoomIn())
+            }
+        }
+
+        findViewById<Button>(R.id.zoomOutButton)?.setOnClickListener {
+            if (::googleMap.isInitialized) {
+                googleMap.animateCamera(CameraUpdateFactory.zoomOut())
+            }
+        }
+
         findViewById<View>(R.id.backToHomeButton)?.setOnClickListener {
             finish()
         }
@@ -164,13 +222,17 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
     override fun onStart() {
         super.onStart()
         applyAppearanceMode()
+        updateThemeColors()
     }
 
     override fun onMapReady(map: GoogleMap) {
         googleMap = map
 
         if (isMapDark()) {
-            map.setMapStyle(MapStyleOptions.loadRawResourceStyle(this, R.raw.map_style_dark))
+            try {
+                googleMap.setMapStyle(MapStyleOptions.loadRawResourceStyle(this, R.raw.map_style_dark))
+            } catch (_: Exception) {
+            }
         }
 
         enableMyLocation()
@@ -180,23 +242,17 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             CameraUpdateFactory.newLatLngZoom(startLocation, 17f)
         )
 
-        val campusMarker = googleMap.addMarker(
-            MarkerOptions()
-                .position(campus)
-                .title("CSU Channel Islands")
-                .snippet("CSU Channel Islands Campus")
-        )
+        googleMap.setOnCameraMoveListener {
+            updateMarkerVisibilityForZoom()
+        }
+        googleMap.setOnCameraIdleListener {
+            updateMarkerVisibilityForZoom()
+        }
 
         googleMap.setOnMarkerClickListener { marker ->
             marker.showInfoWindow()
             selectedLocation = marker.position
-
-            if (marker == campusMarker) {
-                showCampus()
-            } else {
-                showPin(marker)
-            }
-
+            showPin(marker)
             true
         }
 
@@ -218,6 +274,7 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             )
             selectionMarker?.showInfoWindow()
             showSelectedLocation(point)
+            updateMarkerVisibilityForZoom()
         }
 
         googleMap.setOnMapLongClickListener { point ->
@@ -238,6 +295,7 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             )
             selectionMarker?.showInfoWindow()
             showSelectedLocation(point)
+            updateMarkerVisibilityForZoom()
         }
 
         lifecycleScope.launch {
@@ -248,27 +306,45 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
                 Toast.makeText(this@MapActivity, "Could not load map posts.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            feedRegistration = repository.observeFeed(
-                onUpdate = { posts ->
-                    val targetId = intent.getStringExtra("pin_id")
-                    val visibleIds = posts.mapTo(mutableSetOf()) { it.id }
-                    val removed = userMarkers.filter { (it.tag as? String) !in visibleIds }
-                    if (removed.isNotEmpty()) showCampus()
-                    removed.forEach { it.remove() }
-                    userMarkers.removeAll(removed.toSet())
-                    posts.forEach { post ->
-                        val lat = post.latitude
-                        val lng = post.longitude
-                        if (lat != null && lng != null) {
-                            val pos = LatLng(lat, lng)
-                            val existingMarker = userMarkers.find {
-                                it.tag == post.id
+        )
+
+        // Sync feed items to map
+        repository.observeFeed(
+            onUpdate = { posts ->
+                val targetId = intent.getStringExtra("pin_id")
+                posts.forEach { post ->
+                    val lat = post.latitude
+                    val lng = post.longitude
+                    if (lat != null && lng != null) {
+                        val pos = LatLng(lat, lng)
+                        val existingMarker = userMarkers.find {
+                            it.position.latitude == lat && it.position.longitude == lng
+                        }
+                        if (existingMarker != null) {
+                            existingMarker.tag = post.id
+                            existingMarker.title = post.title
+                            if (post.description.isNotBlank()) {
+                                existingMarker.snippet = post.description
                             }
-                            if (existingMarker != null) {
-                                existingMarker.title = post.title
-                                if (post.description.isNotBlank()) {
-                                    existingMarker.snippet = post.description
-                                }
+                            if (targetId == post.id || (initialTargetLocation != null &&
+                                        initialTargetLocation!!.latitude == lat &&
+                                        initialTargetLocation!!.longitude == lng)) {
+                                existingMarker.showInfoWindow()
+                                showPin(existingMarker)
+                            }
+                        } else {
+                            val marker = googleMap.addMarker(
+                                MarkerOptions()
+                                    .position(pos)
+                                    .title(post.title)
+                                    .snippet(post.description.ifBlank {
+                                        String.format(Locale.US, "%.5f, %.5f", lat, lng)
+                                    })
+                                    .draggable(true)
+                            )
+                            if (marker != null) {
+                                marker.tag = post.id
+                                userMarkers.add(marker)
                                 if (targetId == post.id || (initialTargetLocation != null &&
                                             initialTargetLocation!!.latitude == lat &&
                                             initialTargetLocation!!.longitude == lng)) {
@@ -298,20 +374,14 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
                             }
                         }
                     }
-                    if (isHeatmapEnabled) {
-                        refreshHeatmap()
-                    }
-                },
-                onError = {}
-            )
-        }
-    }
-
-    private var feedRegistration: com.google.firebase.firestore.ListenerRegistration? = null
-
-    override fun onDestroy() {
-        feedRegistration?.remove()
-        super.onDestroy()
+                }
+                updateMarkerVisibilityForZoom()
+                if (isHeatmapEnabled) {
+                    refreshHeatmap()
+                }
+            },
+            onError = {}
+        )
     }
 
     private fun enableMyLocation() {
@@ -327,6 +397,7 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             try {
                 googleMap.isMyLocationEnabled = true
                 googleMap.uiSettings.isMyLocationButtonEnabled = true
+                googleMap.uiSettings.isZoomControlsEnabled = true
             } catch (_: SecurityException) {
             }
         } else {
@@ -340,6 +411,7 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showSelectedLocation(point: LatLng) {
+        selectedPostId = null
         findViewById<LinearLayout>(R.id.detailsContainer)?.visibility = View.VISIBLE
         placeTitle.text = "Selected Pin Location"
         placeDetail.text = String.format(
@@ -352,16 +424,16 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showCampus() {
+        selectedPostId = null
         placeTitle.text = ""
         placeDetail.text = ""
         findViewById<LinearLayout>(R.id.detailsContainer)?.visibility = View.GONE
     }
 
-
-
-
-
     private fun showPin(marker: Marker) {
+        val postId = marker.tag as? String
+        selectedPostId = postId
+
         findViewById<LinearLayout>(R.id.detailsContainer)?.visibility = View.VISIBLE
         placeTitle.text = marker.title ?: "User Pin"
 
@@ -373,10 +445,25 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             marker.position.longitude
         )
 
+        val hint = if (postId != null) "\n👉 Tap card to view full post in feed" else ""
+
         placeDetail.text = if (!descriptionText.isNullOrBlank()) {
-            "$descriptionText\n$locationText"
+            "$descriptionText\n$locationText$hint"
         } else {
-            locationText
+            "$locationText$hint"
+        }
+    }
+
+    private fun updateMarkerVisibilityForZoom() {
+        if (!::googleMap.isInitialized) return
+
+        if (isHeatmapEnabled) {
+            val showPins = googleMap.cameraPosition.zoom >= 18.0f
+            userMarkers.forEach { it.isVisible = showPins }
+            selectionMarker?.isVisible = showPins
+        } else {
+            userMarkers.forEach { it.isVisible = true }
+            selectionMarker?.isVisible = true
         }
     }
 
@@ -387,16 +474,18 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
             heatmapOverlay?.remove()
             heatmapOverlay = null
             isHeatmapEnabled = false
+            updateMarkerVisibilityForZoom()
             updateHeatmapButtonText()
             Toast.makeText(this, "Heatmap View: OFF (Normal Map)", Toast.LENGTH_SHORT).show()
         } else {
             refreshHeatmap()
             if (heatmapOverlay != null) {
                 isHeatmapEnabled = true
+                updateMarkerVisibilityForZoom()
                 updateHeatmapButtonText()
                 Toast.makeText(
                     this,
-                    "Heatmap View: ON (Showing wildlife & plant sighting density)",
+                    "Heatmap View: ON (Zoom in to reveal map pins)",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -408,23 +497,24 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
         heatmapOverlay?.remove()
         heatmapOverlay = null
 
-        val points = getHeatmapPoints()
-        if (points.isNotEmpty()) {
+        val weightedPoints = getWeightedHeatmapPoints()
+        if (weightedPoints.isNotEmpty()) {
             val colors = intArrayOf(
-                Color.rgb(102, 178, 255), // Light Blue: low density / rare sightings
-                Color.rgb(102, 225, 0),   // Green: mild density
-                Color.rgb(255, 255, 0),   // Yellow: moderate activity
-                Color.rgb(255, 128, 0),   // Orange: high activity
-                Color.rgb(255, 0, 0)      // Red: highest density / popular hotspots
+                Color.argb(0, 102, 204, 255),   // Transparent outer aura edge
+                Color.rgb(102, 210, 255),       // Soft Light Blue
+                Color.rgb(102, 235, 102),       // Soft Green
+                Color.rgb(255, 230, 0),         // Warm Yellow
+                Color.rgb(255, 128, 0),         // Bright Orange
+                Color.rgb(230, 40, 40)          // Vibrant Red Core
             )
-            val startPoints = floatArrayOf(0.1f, 0.3f, 0.5f, 0.75f, 1.0f)
+            val startPoints = floatArrayOf(0.0f, 0.2f, 0.45f, 0.68f, 0.85f, 1.0f)
             val gradient = Gradient(colors, startPoints)
 
             val provider = HeatmapTileProvider.Builder()
-                .data(points)
+                .weightedData(weightedPoints)
                 .gradient(gradient)
-                .radius(45)
-                .opacity(0.75)
+                .radius(38)
+                .opacity(0.72)
                 .build()
 
             heatmapOverlay = googleMap.addTileOverlay(
@@ -441,19 +531,19 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    private fun getHeatmapPoints(): List<LatLng> {
-        val points = mutableListOf<LatLng>()
+    private fun getWeightedHeatmapPoints(): List<WeightedLatLng> {
+        val list = mutableListOf<WeightedLatLng>()
+        val positions = userMarkers.map { it.position }
 
-        userMarkers.forEach { marker ->
-            val pos = marker.position
-            points.add(pos)
-            repeat(15) {
-                val offsetLat = (Math.random() - 0.5) * 0.0006
-                val offsetLng = (Math.random() - 0.5) * 0.0006
-                points.add(LatLng(pos.latitude + offsetLat, pos.longitude + offsetLng))
+        positions.forEach { pos ->
+            list.add(WeightedLatLng(pos, 2.0))
+            repeat(16) {
+                val offsetLat = (Math.random() - 0.5) * 0.00025
+                val offsetLng = (Math.random() - 0.5) * 0.00025
+                list.add(WeightedLatLng(LatLng(pos.latitude + offsetLat, pos.longitude + offsetLng), 1.0))
             }
         }
 
-        return points
+        return list
     }
 }

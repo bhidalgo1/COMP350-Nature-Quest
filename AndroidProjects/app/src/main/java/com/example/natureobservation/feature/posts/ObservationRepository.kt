@@ -3,6 +3,7 @@ package com.example.natureobservation.feature.posts
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import com.example.naturequesthomescreen.nature.AnimalTaxon
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.webkit.MimeTypeMap
@@ -107,8 +108,22 @@ class ObservationRepository(context: Context) {
         photoPanX: Float = 0f,
         photoPanY: Float = 0f,
         organism: String = "",
+        animal: AnimalTaxon? = null,
+        confidence: IdentificationConfidence? = null,
         onProgress: (Float) -> Unit
     ): String {
+        require((animal == null) == (confidence == null)) { "Select a confidence level for your animal identification." }
+        if (animal != null) {
+            require(animal.id > 0 && animal.scientificName.isNotBlank() && animal.scientificName.length <= 200 && animal.commonName.length <= 200) {
+                "Choose an animal from the search results."
+            }
+        }
+        val identification = if (animal == null) emptyMap() else mapOf<String, Any>(
+            "animalTaxonId" to animal.id,
+            "animalScientificName" to animal.scientificName,
+            "animalCommonName" to animal.commonName,
+            "identificationConfidence" to checkNotNull(confidence).value
+        )
         val cleanTitle = title.trim()
         val cleanDescription = description.trim()
         require(organism.isEmpty() || organism in ORGANISM_CATEGORIES) { "Choose a supported category." }
@@ -203,6 +218,7 @@ class ObservationRepository(context: Context) {
                     "createdAt" to FieldValue.serverTimestamp()
                 )
 
+                record.putAll(identification)
                 if (location != null) {
                     record["latitude"] = location.latitude
                     record["longitude"] = location.longitude
@@ -257,7 +273,7 @@ class ObservationRepository(context: Context) {
                         "title" to cleanTitle,
                         "description" to cleanDescription,
                         "storagePath" to storagePath
-                    )
+                    ) + identification
                 )
             }.await()
 
@@ -373,7 +389,11 @@ class ObservationRepository(context: Context) {
             latitude = latitude,
             longitude = longitude,
             isMapPin = getBoolean("isMapPin") ?: (latitude != null && longitude != null),
-            organism = getString("organism").orEmpty()
+            organism = getString("organism").orEmpty(),
+            animalTaxonId = getLong("animalTaxonId"),
+            animalScientificName = getString("animalScientificName").orEmpty(),
+            animalCommonName = getString("animalCommonName").orEmpty(),
+            identificationConfidence = getString("identificationConfidence").orEmpty()
         )
     }
 

@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -84,16 +86,7 @@ class PhotoUploadActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val homeIntent =
-                                        Intent(this@PhotoUploadActivity, MainActivity::class.java)
-                                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                    startActivity(homeIntent)
-                                }
-                            ) {
-                                Text("← Home")
-                            }
+                            AppBackButton(onClick = { finish() })
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             when (page) {

@@ -1,5 +1,9 @@
 package com.example.naturequesthomescreen
 
+import com.example.natureobservation.feature.posts.PostIdentificationInfo
+
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import com.example.naturequesthomescreen.ui.components.AuthorHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -76,9 +80,7 @@ fun LikedPostsScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = onBack) {
-                Text("Back")
-            }
+            AppBackButton(onClick = onBack)
 
             TextButton(
                 enabled = !loading,
@@ -151,6 +153,8 @@ fun LikedPostsScreen(onBack: () -> Unit) {
                                     text = post.title,
                                     style = MaterialTheme.typography.titleMedium
                                 )
+
+                                PostIdentificationInfo(post)
 
                                 if (post.description.isNotBlank()) {
                                     Text(post.description)

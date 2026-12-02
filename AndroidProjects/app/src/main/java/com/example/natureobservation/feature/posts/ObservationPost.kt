@@ -13,5 +13,9 @@ data class ObservationPost(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val isMapPin: Boolean = false,
-    val organism: String = ""
+    val organism: String = "",
+    val animalTaxonId: Long? = null,
+    val animalScientificName: String = "",
+    val animalCommonName: String = "",
+    val identificationConfidence: String = ""
 )

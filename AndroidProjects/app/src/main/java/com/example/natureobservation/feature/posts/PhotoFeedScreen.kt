@@ -222,6 +222,8 @@ fun PhotoFeedScreen(
                         }
 
                         Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        PostIdentificationInfo(post)
+
                         if (post.description.isNotBlank()) {
                             var expanded by remember(post.id, post.description) { mutableStateOf(false) }
                             var hasOverflow by remember(post.id, post.description) { mutableStateOf(false) }
