@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -12,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -109,9 +110,7 @@ internal fun ProfileLayout(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledIconButton(onClick = onBack, enabled = backEnabled) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
-                }
+                AppBackButton(onClick = onBack, enabled = backEnabled, contentDescription = backLabel)
                 Spacer(Modifier.weight(1f))
                 actions()
             }

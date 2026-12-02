@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -7,9 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
-import android.content.Intent
 import androidx.compose.material3.MaterialTheme
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -84,16 +84,7 @@ class PhotoUploadActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val homeIntent =
-                                        Intent(this@PhotoUploadActivity, MainActivity::class.java)
-                                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                    startActivity(homeIntent)
-                                }
-                            ) {
-                                Text("← Home")
-                            }
+                            AppBackButton(onClick = { finish() })
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             when (page) {

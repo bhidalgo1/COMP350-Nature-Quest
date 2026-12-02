@@ -1,5 +1,7 @@
 package com.example.naturequesthomescreen
 
+import com.example.naturequesthomescreen.ui.components.AppBackButton
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +28,7 @@ fun FiltersScreen(onBack: () -> Unit, onApplyFiltersClick: (List<String>) -> Uni
             .verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        TextButton(onClick = onBack) { Text("Back") }
+        AppBackButton(onClick = onBack)
         Text("Filter posts", style = MaterialTheme.typography.headlineMedium)
         Text("Choose one or more plant and animal categories.")
 
