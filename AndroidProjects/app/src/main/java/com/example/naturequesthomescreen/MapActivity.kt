@@ -14,7 +14,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -31,7 +30,6 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
-import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.TileOverlay
 import com.google.android.gms.maps.model.TileOverlayOptions
 import com.google.maps.android.heatmaps.Gradient
@@ -306,45 +304,25 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
                 Toast.makeText(this@MapActivity, "Could not load map posts.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-        )
 
-        // Sync feed items to map
-        repository.observeFeed(
-            onUpdate = { posts ->
-                val targetId = intent.getStringExtra("pin_id")
-                posts.forEach { post ->
-                    val lat = post.latitude
-                    val lng = post.longitude
-                    if (lat != null && lng != null) {
-                        val pos = LatLng(lat, lng)
-                        val existingMarker = userMarkers.find {
-                            it.position.latitude == lat && it.position.longitude == lng
-                        }
-                        if (existingMarker != null) {
-                            existingMarker.tag = post.id
-                            existingMarker.title = post.title
-                            if (post.description.isNotBlank()) {
-                                existingMarker.snippet = post.description
+            // Sync feed items to map
+            repository.observeFeed(
+                onUpdate = { posts ->
+                    val targetId = intent.getStringExtra("pin_id")
+                    posts.forEach { post ->
+                        val lat = post.latitude
+                        val lng = post.longitude
+                        if (lat != null && lng != null) {
+                            val pos = LatLng(lat, lng)
+                            val existingMarker = userMarkers.find {
+                                it.position.latitude == lat && it.position.longitude == lng
                             }
-                            if (targetId == post.id || (initialTargetLocation != null &&
-                                        initialTargetLocation!!.latitude == lat &&
-                                        initialTargetLocation!!.longitude == lng)) {
-                                existingMarker.showInfoWindow()
-                                showPin(existingMarker)
-                            }
-                        } else {
-                            val marker = googleMap.addMarker(
-                                MarkerOptions()
-                                    .position(pos)
-                                    .title(post.title)
-                                    .snippet(post.description.ifBlank {
-                                        String.format(Locale.US, "%.5f, %.5f", lat, lng)
-                                    })
-                                    .draggable(true)
-                            )
-                            if (marker != null) {
-                                marker.tag = post.id
-                                userMarkers.add(marker)
+                            if (existingMarker != null) {
+                                existingMarker.tag = post.id
+                                existingMarker.title = post.title
+                                if (post.description.isNotBlank()) {
+                                    existingMarker.snippet = post.description
+                                }
                                 if (targetId == post.id || (initialTargetLocation != null &&
                                             initialTargetLocation!!.latitude == lat &&
                                             initialTargetLocation!!.longitude == lng)) {
@@ -374,14 +352,14 @@ class MapActivity : AppCompatActivity(), OnMapReadyCallback {
                             }
                         }
                     }
-                }
-                updateMarkerVisibilityForZoom()
-                if (isHeatmapEnabled) {
-                    refreshHeatmap()
-                }
-            },
-            onError = {}
-        )
+                    updateMarkerVisibilityForZoom()
+                    if (isHeatmapEnabled) {
+                        refreshHeatmap()
+                    }
+                },
+                onError = {}
+            )
+        }
     }
 
     private fun enableMyLocation() {
