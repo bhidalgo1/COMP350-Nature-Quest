@@ -4,12 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -18,6 +25,7 @@ import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,13 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.natureobservation.feature.posts.PhotoFeedScreen
-import com.example.naturequesthomescreen.ui.theme.hasCustomAppearanceBackground
 import com.example.notification.NotificationRepository
+import com.google.firebase.auth.FirebaseAuth
+import androidx.compose.material.icons.filled.Email
 
 @Composable
 fun HomeScreen(
@@ -50,19 +60,32 @@ fun HomeScreen(
     onNotificationsClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val currentUserId = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
-    val notificationRepository = remember(context) { NotificationRepository() }
-    var unreadCount by remember { mutableStateOf(0)}
 
-    DisposableEffect(currentUserId) {
-        if (currentUserId == null) return@DisposableEffect onDispose { }
-        val listener = notificationRepository.listenForNotifications(currentUserId) { list ->
-            unreadCount = list.count { !it.wasSeen }
-        }
-        onDispose { listener.remove() }
+    val currentUserId = remember {
+        FirebaseAuth.getInstance().currentUser?.uid
     }
 
-    // These font changes apply to the home screen and its feed.
+    val notificationRepository = remember(context) {
+        NotificationRepository()
+    }
+
+    var unreadCount by remember { mutableStateOf(0) }
+
+    DisposableEffect(currentUserId) {
+        if (currentUserId == null) {
+            return@DisposableEffect onDispose { }
+        }
+
+        val listener =
+            notificationRepository.listenForNotifications(currentUserId) { list ->
+                unreadCount = list.count { !it.wasSeen }
+            }
+
+        onDispose {
+            listener.remove()
+        }
+    }
+
     val homeTypography = MaterialTheme.typography.copy(
         headlineLarge = MaterialTheme.typography.headlineLarge.copy(
             fontFamily = FontFamily.Serif,
@@ -86,23 +109,12 @@ fun HomeScreen(
 
     MaterialTheme(typography = homeTypography) {
         val colors = MaterialTheme.colorScheme
-
-        val hasCustomBackground =
-            hasCustomAppearanceBackground()
-
-        // Use readable heading text on a custom background.
-        val headingColor = if (hasCustomBackground) {
-            colors.onBackground
-        } else {
-            colors.onPrimaryContainer
-        }
+        val headingColor = colors.onPrimaryContainer
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = colors.background,
             contentColor = colors.onBackground,
-
-            // These actions stay visible while the feed scrolls.
             bottomBar = {
                 BottomAppBar(
                     containerColor = colors.surfaceVariant,
@@ -114,45 +126,42 @@ fun HomeScreen(
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        HomeActionButton(
+                            label = "Camera",
+                            icon = Icons.Default.CameraAlt,
                             onClick = onCameraClick,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text(
-                                text = "Camera",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
-                        TextButton(
+                        HomeActionButton(
+                            label = "Map",
+                            icon = Icons.Default.Map,
                             onClick = onMapClick,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text(
-                                text = "Map",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
-                        TextButton(
+                        HomeActionButton(
+                            label = "New Post",
+                            icon = Icons.Default.AddPhotoAlternate,
                             onClick = onUploadClick,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text(
-                                text = "New Post",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
                         TextButton(
-                            onClick = { SocialActivity.open(context, "Messages") },
+                            onClick = {
+                                SocialActivity.open(context, "Messages")
+                            },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp)
                         ) {
-                            Text("Messages", fontWeight = FontWeight.SemiBold)
+                            HomeActionButton(
+                                label = "Messages",
+                                icon = Icons.Default.Email,
+                                onClick = {
+                                    SocialActivity.open(context, "Messages")
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -163,24 +172,14 @@ fun HomeScreen(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = if (hasCustomBackground) {
-                                // Keep the exact background color selected.
-                                listOf(
-                                    colors.background,
-                                    colors.background
-                                )
-                            } else {
-                                // Use the original gradient by default.
-                                listOf(
-                                    colors.primaryContainer,
-                                    colors.background
-                                )
-                            }
+                            colors = listOf(
+                                colors.primaryContainer,
+                                colors.background
+                            )
                         )
                     )
                     .padding(innerPadding)
             ) {
-                // App heading and existing liked-posts menu.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -221,12 +220,20 @@ fun HomeScreen(
                         BadgedBox(
                             badge = {
                                 if (unreadCount > 0) {
-                                    Badge { Text(if (unreadCount > 99) "99+" else unreadCount.toString())}
+                                    Badge {
+                                        Text(
+                                            text = if (unreadCount > 99) {
+                                                "99+"
+                                            } else {
+                                                unreadCount.toString()
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         ) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Notifications,
+                                imageVector = Icons.Default.Notifications,
                                 contentDescription = "Notifications",
                                 tint = headingColor
                             )
@@ -236,16 +243,28 @@ fun HomeScreen(
                     HomeMenu(
                         onLikedPostsClick = onLikedPostsClick,
                         onProfileClick = onProfileClick,
-                        onFiltersClick = onFiltersClick,
-                        onNotificationsClick = onNotificationsClick
+                        onNotificationsClick = onNotificationsClick,
+                        iconTint = headingColor
                     )
                 }
 
-                // Light/dark switch and background color picker.
-                AppearanceControls()
+                // Filter posts replaces the old appearance controls.
+                OutlinedButton(
+                    onClick = onFiltersClick,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = null
+                    )
 
-                // Give the feed the remaining screen height.
-                // Its own LazyColumn handles scrolling.
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text("Filter posts")
+                }
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -254,6 +273,40 @@ fun HomeScreen(
                     PhotoFeedScreen()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeActionButton(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            horizontal = 4.dp,
+            vertical = 4.dp
+        )
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
