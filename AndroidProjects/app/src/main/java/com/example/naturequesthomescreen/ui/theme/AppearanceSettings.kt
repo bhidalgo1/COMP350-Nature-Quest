@@ -2,7 +2,6 @@ package com.example.naturequesthomescreen.ui.theme
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -10,9 +9,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
+
+internal fun appearancePreferences(context: Context): SharedPreferences =
+    context.getSharedPreferences(
+        "nature_quest_appearance",
+        Context.MODE_PRIVATE
+    )
+
+internal fun SharedPreferences.savedDarkMode(): Boolean? =
+    if (contains("dark_mode")) {
+        getBoolean("dark_mode", false)
+    } else {
+        null
+    }
 
 class AppearanceSettings(
     private val preferences: SharedPreferences
@@ -20,48 +31,20 @@ class AppearanceSettings(
     var darkModeOverride by mutableStateOf<Boolean?>(null)
         private set
 
-    var backgroundArgb by mutableStateOf<Int?>(null)
-        private set
-
     init {
         refresh()
     }
 
     fun refresh() {
-        darkModeOverride =
-            if (preferences.contains("dark_mode")) {
-                preferences.getBoolean("dark_mode", false)
-            } else {
-                null
-            }
-
-        backgroundArgb =
-            if (preferences.contains("background_color")) {
-                preferences.getInt("background_color", 0)
-            } else {
-                null
-            }
+        darkModeOverride = preferences.savedDarkMode()
     }
 
     fun setDarkMode(enabled: Boolean) {
         darkModeOverride = enabled
-        preferences.edit()
-            .putBoolean("dark_mode", enabled)
-            .apply()
-    }
 
-    fun setBackground(color: Color) {
-        backgroundArgb = color.toArgb()
-        preferences.edit()
-            .putInt("background_color", color.toArgb())
-            .apply()
-    }
-
-    fun resetBackground() {
-        backgroundArgb = null
-        preferences.edit()
-            .remove("background_color")
-            .apply()
+        preferences.edit {
+            putBoolean("dark_mode", enabled)
+        }
     }
 }
 
@@ -69,15 +52,18 @@ val LocalAppearanceSettings = compositionLocalOf<AppearanceSettings> {
     error("AppearanceSettings must be provided by NatureQuestHomeScreenTheme")
 }
 
+internal val LocalAppearanceDarkMode = compositionLocalOf { false }
+
+@Composable
+fun currentAppearanceDarkMode(): Boolean =
+    LocalAppearanceDarkMode.current
+
 @Composable
 internal fun rememberAppearanceSettings(): AppearanceSettings {
     val context = LocalContext.current.applicationContext
 
     val preferences = remember(context) {
-        context.getSharedPreferences(
-            "nature_quest_appearance",
-            Context.MODE_PRIVATE
-        )
+        appearancePreferences(context)
     }
 
     val settings = remember(preferences) {
@@ -98,11 +84,9 @@ internal fun rememberAppearanceSettings(): AppearanceSettings {
         }
     }
 
+
     return settings
 }
 
 @Composable
-fun currentAppearanceDarkMode(): Boolean {
-    val settings = LocalAppearanceSettings.current
-    return settings.darkModeOverride ?: isSystemInDarkTheme()
-}
+internal fun hasCustomAppearanceBackground(): Boolean = false

@@ -1,6 +1,8 @@
 package com.example.natureobservation.feature.posts
 
 import android.net.Uri
+import com.example.naturequesthomescreen.nature.AnimalTaxon
+import com.example.naturequesthomescreen.nature.AnimalIdentificationPicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +66,12 @@ fun PhotoPostScreen(
     val repository = remember(context) { ObservationRepository(context) }
     val scope = rememberCoroutineScope()
     var selectedOrganism by rememberSaveable { mutableStateOf("") }
+    var animalId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var animalScientificName by rememberSaveable { mutableStateOf("") }
+    var animalCommonName by rememberSaveable { mutableStateOf("") }
+    var animalRank by rememberSaveable { mutableStateOf("") }
+    var confidence by rememberSaveable { mutableStateOf("") }
+    val selectedAnimal = animalId?.let { AnimalTaxon(it, animalScientificName, animalCommonName, animalRank) }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var rotationDegrees by rememberSaveable { mutableStateOf(0) }
     var photoZoom by rememberSaveable { mutableStateOf(1f) }
@@ -231,6 +239,22 @@ fun PhotoPostScreen(
             enabled = !sending,
             modifier = Modifier.fillMaxWidth()
         )
+        AnimalIdentificationPicker(
+            animal = selectedAnimal,
+            confidence = confidence,
+            enabled = !sending,
+            onAnimalSelected = { animal ->
+                animalId = animal?.id
+                animalScientificName = animal?.scientificName.orEmpty()
+                animalCommonName = animal?.commonName.orEmpty()
+                animalRank = animal?.rank.orEmpty()
+                confidence = ""
+            },
+            onConfidenceChanged = { confidence = it }
+        )
+        if (selectedAnimal != null && confidence.isBlank()) {
+            Text("Choose how confident you are before posting.", style = MaterialTheme.typography.bodySmall)
+        }
         Text("Category (optional)", style = MaterialTheme.typography.titleMedium)
         (listOf("") + ORGANISM_CATEGORIES).forEach { category ->
             Row(
@@ -266,6 +290,8 @@ fun PhotoPostScreen(
                             title = title,
                             description = description,
                             organism = selectedOrganism,
+                            animal = selectedAnimal,
+                            confidence = IdentificationConfidence.fromValue(confidence),
                             location = location,
                             rotationDegrees = rotationDegrees,
                             photoZoom = photoZoom,
@@ -278,6 +304,11 @@ fun PhotoPostScreen(
                         title = ""
                         description = ""
                         selectedOrganism = ""
+                        animalId = null
+                        animalScientificName = ""
+                        animalCommonName = ""
+                        animalRank = ""
+                        confidence = ""
                         onPosted(id)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -289,7 +320,7 @@ fun PhotoPostScreen(
                 }
             },
 
-                    enabled = selectedImage != null && title.isNotBlank() && !sending,
+            enabled = selectedImage != null && title.isNotBlank() && !sending && (selectedAnimal == null || confidence.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (sending) "Posting..." else "Post Observation") }
         if (sending) {

@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.natureobservation.feature.posts.PhotoFeedScreen
 import com.example.natureobservation.feature.posts.normalizeOrganisms
 import com.example.viewmodel.AuthenticateVm
 
@@ -105,13 +106,23 @@ fun NavigateToScreen(
                 onUploadClick = onUploadClick,
                 onLikedPostsClick = { toScreen.navigate("liked posts") },
                 onProfileClick = { toScreen.navigate("profile") },
-                onFiltersClick = { toScreen.navigate("filters") }
+                onFiltersClick = { toScreen.navigate("filters") },
+                onSearchClick = { toScreen.navigate("search") },
+                onNotificationsClick = { toScreen.navigate("notifications") }
+            )
+        }
+
+        composable("search") {
+            SearchScreen(
+                onBack = { toScreen.popBackStack() },
+                onMapClick = onMapClick
             )
         }
 
         composable("profile") {
             ProfileScreen(
                 notice = profileNotice,
+                onViewPosts = { toScreen.navigate("my posts") { launchSingleTop = true } },
                 onDismissNotice = { profileNotice = null },
                 onBack = {
                     if (!toScreen.popBackStack()) {
@@ -140,6 +151,15 @@ fun NavigateToScreen(
             )
         }
 
+        composable("my posts") {
+            ProfileLayout(
+                onBack = { toScreen.popBackStack() },
+                scrollContent = false
+            ) {
+                PhotoFeedScreen(ownPostsOnly = true)
+            }
+        }
+
         composable("filters") {
             FiltersScreen(
                 onBack = { toScreen.popBackStack() },
@@ -166,6 +186,21 @@ fun NavigateToScreen(
 
         composable("liked posts") {
             LikedPostsScreen(onBack = { toScreen.popBackStack() })
+        }
+
+        composable("notifications") {
+            NotificationsScreen(
+                onBack = { toScreen.popBackStack() },
+                onNavigateToDm = { peer ->
+                    SocialActivity.open(context, "chat", peer)
+                },
+                onNavigateToProfile = { peer ->
+                    SocialActivity.open(context, "profile", peer)
+                },
+                onNavigateToPost = { postId, authorId ->
+                    SocialActivity.open(context, "post", authorId, postId)
+                }
+            )
         }
     }
 }
